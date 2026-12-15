@@ -16,7 +16,7 @@ class CanError:
     ERROR_FAIL = ERROR.ERROR_FAIL
 
 class CanMsgFlag:
-    RTR = CAN_ERR_FLAG
+    RTR = CAN_RTR_FLAG
     EFF = CAN_EFF_FLAG
 
 class CanMsg:
@@ -42,8 +42,13 @@ class CanMsg:
 
 class CAN_1:
     ERROR = ERROR
-    def __init__(self, board: str = "CANBed_RP2040", spi: int = 0, spics: int = 9):
-        self.can = CAN(SPI(cs=9))
+    def __init__(self, board: str = "CANBed_RP2040", spi=0, spics: int = 9):
+        if isinstance(spi, int):
+            if spi != 0:
+                raise ValueError("Pass a configured SPI object for a custom bus")
+            self.can = CAN(SPI(cs=spics))
+        else:
+            self.can = CAN(SPI(cs=spics, bus=spi))
     def begin(self, bitrate: int = CAN_SPEED.CAN_500KBPS, canclock: int = CAN_CLOCK.MCP_16MHZ, mode: str = 'normal'):
         ret = self.can.reset()
         if ret != ERROR.ERROR_OK:
@@ -70,7 +75,8 @@ class CAN_1:
     def recv(self):
         error, frame = self.can.readMessage()
         msg = CanMsg()
-        msg._set_frame(frame)
+        if frame is not None:
+            msg._set_frame(frame)
         return error, msg
     def send(self, msg):
         frame = msg._get_frame()

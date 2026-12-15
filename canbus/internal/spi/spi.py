@@ -15,9 +15,9 @@ from . import SPI_DEFAULT_BAUDRATE, SPI_DUMMY_INT, SPI_TRANSFER_LEN, SPI_HOLD_US
 
 
 class SPI:
-    def __init__(self, cs: int, baudrate: int = SPI_DEFAULT_BAUDRATE) -> None:
+    def __init__(self, cs: int, baudrate: int = SPI_DEFAULT_BAUDRATE, bus=None) -> None:
         self._SPICS = Pin(cs, Pin.OUT)
-        self._SPI = self.init(baudrate=baudrate)  # type: Any
+        self._SPI = bus if bus is not None else self.init(baudrate=baudrate)  # type: Any
         self.end()
 
     def init(self, baudrate: int) -> Any:
