@@ -11,7 +11,7 @@ SPI_MISO_PIN = 4
 SPI_CS_PIN = 9
 
 class SPIPICO(SPI):
-    def init(self, baudrate: int) -> Any :
+    def init(self, baudrate: int):
         return MICROPYTHON_SPI(
             0,
             sck=Pin(SPI_SCK_PIN),

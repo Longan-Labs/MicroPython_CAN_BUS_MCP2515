@@ -11,7 +11,20 @@ from canbus import Can, CanError, CanMsg, CanMsgFlag
 
 - Can()
 
-  Create a can bus instance and return it.
+  The default CANBed RP2040 setup uses SPI0 on GP2 (SCK), GP3 (MOSI), GP4 (MISO) and GP9 (CS). Override CS with `Can(spics=5)`. For another bus or pin mapping, pass an initialized MicroPython SPI object. The driver controls CS separately and leaves the supplied bus settings intact.
+
+  Example for an external MCP2515 wired to RP2040 SPI1
+
+  ```python
+  from machine import Pin, SPI
+  from canbus import Can
+
+  bus = SPI(1, baudrate=1_000_000, polarity=0, phase=0,
+            sck=Pin(14), mosi=Pin(15), miso=Pin(12))
+  can = Can(spi=bus, spics=13)
+  ```
+
+  Default CANBed wiring
 
   Example:
   ```python
