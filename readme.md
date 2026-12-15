@@ -7,7 +7,7 @@ With this library, you can,
 - Send a CAN 2.0 frame
 - Receive a CAN 2.0 frame
 - Get data from OBD-II
-- Set the masks and filters, there're 32 masks and filters.
+- Configure two acceptance masks and six filters.
 
 ## Getting Started
 
@@ -22,9 +22,11 @@ If you want to use an existing dev board with integrated CAN BUS support, please
 
 ### Library installation
 
-If using Thonny IDE, in the `Tools -> Manage Packages menu`, search for "MicroPython_CAN_BUS_MCP2515" and install it to the target board.
+1. [Download the source ZIP](https://github.com/Longan-Labs/MicroPython_CAN_BUS_MCP2515/archive/refs/heads/master.zip) and extract it on your computer.
+2. In Thonny, select the MicroPython interpreter for the board. Open the Files pane and upload the entire `canbus` folder to the board's root directory. Keep the `internal` subdirectory and all `__init__.py` files.
+3. Restart the interpreter and try `from canbus import Can, CanMsg` in the board's REPL.
 
-When using any other IDE or tools, you should install similarly.
+The board should contain `/canbus/__init__.py` and `/canbus/CAN.py`. Copying only `CAN.py` leaves out the SPI and MCP2515 modules. You can use this method even if the package is missing from the package manager.
 
 ### Example
 ```
