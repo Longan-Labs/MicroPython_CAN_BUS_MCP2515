@@ -5,6 +5,7 @@ except ImportError:
 
 import sys
 import time
+import struct
 
 try:
     from pyb import Pin
@@ -44,10 +45,12 @@ class SPI:
         output int value are unsigned.
         val, buf used for static allocation so no changes to heap
         """
-        val = value.to_bytes(SPI_TRANSFER_LEN, sys.byteorder)
 
         if read:
-            self._SPI.write_readinto(val, buf)
+        #   self._SPI.write_readinto(val, buf)
+            self._SPI.readinto(buf, SPI_DUMMY_INT)
             return int(buf[0])
+
+        struct.pack_into('B',val,0,value)  # avoids heap allocation
         self._SPI.write(val)
         return None
