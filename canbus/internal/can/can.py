@@ -35,6 +35,8 @@ class CANFrame:
         self._arbitration_id = can_id & CAN_EFF_MASK  # type: int
         self._data = bytearray(CAN_MAX_DLEN)  # type: bytes
         if data is not None:
+           if len(data) > CAN_MAX_DLEN:
+              raise Exception("The CAN frame data length exceeds the maximum")
            self._dlc = len(data)
            self._data[0:len(data)] = data
         else:
