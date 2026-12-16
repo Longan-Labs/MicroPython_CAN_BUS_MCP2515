@@ -364,7 +364,7 @@ class CAN:
 
         data.extend(bytearray(1 + frame.dlc))
         data[MCP_DLC] = mcp_dlc
-        data[MCP_DATA : MCP_DATA + frame.dlc] = frame.data
+        data[MCP_DATA : MCP_DATA + frame.dlc] = frame.data[0 : frame.dlc]
 
         self.setRegisters(txbuf.SIDH, data)
 
