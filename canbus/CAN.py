@@ -77,7 +77,7 @@ class CanError:
           if interrupt & 0x08: res += cat('Xmtbuf1-empty')
           if interrupt & 0x04: res += cat('Xmtbuf0-empty')
           if interrupt & 0x02: res += cat('Rcvbuf1-full')
-          if interrupt & 0x02: res += cat('Rcvbuf0-full')
+          if interrupt & 0x01: res += cat('Rcvbuf0-full')
           res += '}'
           nxt = ' '
 
