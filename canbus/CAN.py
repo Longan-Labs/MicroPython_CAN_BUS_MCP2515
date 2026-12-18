@@ -151,7 +151,7 @@ class CAN_1:
         if RXERR: self.can.clearRXnOVRFlags()
         if MERR: self.can.clearMERR()
     def getStatus(self):
-        return self.can.getStatus()
+        return self.can.getCANStatus()
     def init_mask(self, mask, is_ext_id, mask_id):
         ret = self.can.setFilterMask(mask + 1, is_ext_id, mask_id)
         if ret != ERROR.ERROR_OK:

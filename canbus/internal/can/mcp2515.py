@@ -215,6 +215,9 @@ class CAN:
 
         return i
 
+    def getCANStatus(self) -> int:
+        return self.readRegister(REGISTER.MCP_CANSTAT)
+
     def setConfigMode(self) -> int:
         return self.setMode(CANCTRL_REQOP_MODE.CANCTRL_REQOP_CONFIG)
 
