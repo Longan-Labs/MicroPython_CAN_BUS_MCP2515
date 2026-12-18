@@ -75,6 +75,12 @@ class CANFrame:
     def dlc(self) -> int:
         return self._dlc
 
+    @dlc.setter
+    def dlc(self, val: int) -> None:
+        if val > CAN_MAX_DLEN:
+            raise Exception("The CAN frame data length exceeds the maximum")
+        self._dlc = val
+
     @property
     def is_extended_id(self) -> bool:
         return bool(self._can_id & CAN_EFF_FLAG)

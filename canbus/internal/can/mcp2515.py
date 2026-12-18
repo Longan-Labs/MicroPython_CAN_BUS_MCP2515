@@ -417,7 +417,8 @@ class CAN:
 
         frame.can_id = id_
 
-        frame.data = self.readRegisters(rxb.DATA, dlc)[0:dlc]
+        self.readRegisters(rxb.DATA, dlc, frame.data)
+        frame.dlc = dlc
 
         return ERROR.ERROR_OK
 
@@ -448,7 +449,8 @@ class CAN:
 
         frame = CANFrame(id_)
 
-        frame.data = copy.copy(self.readRegisters(rxb.DATA, dlc)[0:dlc])
+        self.readRegisters(rxb.DATA, dlc, frame.data)
+        frame.dlc = dlc
 
         return ERROR.ERROR_OK, frame
 
