@@ -46,6 +46,20 @@ from canbus import Can, CanError, CanMsg, CanMsgFlag
           print("Can data", msg.data)
   ```
 
+- can.recvinto()
+
+  Read a message from the can bus into an existing message buffer and return a CanError value.
+
+  Example:
+  ```python
+  msg = CanMsg(0,bytearray(8))
+  if can.checkReceive():
+      error = can.recvinto(msg)
+      if error == CanError.ERROR_OK:
+          print("Can id", msg.can_id)
+          print("Can data", msg.data)
+  ```
+
 - can.send(msg)
 
   Write a message to the can bus and return a CanError value.
@@ -56,6 +70,39 @@ from canbus import Can, CanError, CanMsg, CanMsgFlag
   error = can.send(msg)
   if error != CanError.ERROR_OK:
       print("Failed to send!")
+  ```
+
+- can.getStatus()
+
+  Get value of MCP2515 CANSTAT status register.  Can be decoded and printed by
+  using CanError.decode()
+
+  Example:
+  ```python
+  stat = can.getStatus()
+  print(CanError.decode(status=stat))
+  ```
+
+- can.getInterrupts()
+
+  Get value of MCP2515 CANINTF interrupt register.  Can be decoded and printed
+  by using CanError.decode()
+
+  Example:
+  ```python
+  intr = can.getInterrupts()
+  print(CanError.decode(interrupt=intr))
+  ```
+
+- can.clearInterrupts()
+
+  Clear MCP2515 interrupt register.  Clears any pending interrupt flags.
+
+  Example:
+  ```python
+  intr = can.getInterrupts()
+  can.clearInterrupts()
+  print(CanError.decode(interrupt=intr))
   ```
 
 ### CanMsg class
@@ -124,7 +171,21 @@ Many functions will return a CanError value. The possible values are:
 
 Note: any value other than CanError.ERROR_OK means an actual error.
 
+#### CanError.decode(status=None,interrupt=None,error=None,txctl=None)
+
+Return a string decoding the output from getStatus(), getInterrupt(), the
+MCP2515 EFLG error register, or the MCP2515 TXBnCTRL registers.  Use only
+keyword arguments: any or all of them may be given, and each of those supplied
+will be decoded. 
+
 ## advanced usages
+
+### loopback mode
+
+- can.setLoopback()
+
+  Sets loopback mode in the MCP2515 for testing without an attached CAN bus.
+  Packets sent immediately show up as input.
 
 ### filters & masks
 
