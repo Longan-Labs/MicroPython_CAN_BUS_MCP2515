@@ -428,7 +428,10 @@ class CAN:
     def readMessage(self, rxbn: int = None) -> Tuple[int, Any]:
         if rxbn is None:
             frame = CANFrame(0)
-            return self.readMessageInto_(frame), frame
+            mv = memoryview(frame.data)
+            rc = self.readMessageInto_(frame)
+            frame.data = mv[0 : frame.dlc]
+            return rc, frame
 
         rxb = RXB[rxbn]
 

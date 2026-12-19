@@ -65,7 +65,7 @@ class CANFrame:
             raise Exception("The CAN frame data length exceeds the maximum")
 
         self._dlc = len(data)
-        self._data[0:len(data)] = data[0:len(data)]
+        self._data = data
 
     @property
     def arbitration_id(self) -> int:
