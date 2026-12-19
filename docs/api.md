@@ -48,7 +48,7 @@ from canbus import Can, CanError, CanMsg, CanMsgFlag
 
 - can.recvinto()
 
-  Read a message from the can bus into an existing message buffer and return a CanError value.  Not recommended for use in hard IRQ routines, but potentially of use in soft IRQ handlers.
+  Read a message from the can bus into an existing message buffer and return a CanError value.  Note: `recvinto()` is not supported for hard IRQs.  The interrupt handler should defer calling `recvinto()` until interrupt processing is safe.  The buffer stays preallocated; only its first `msg.dlc` bytes are valid.
 
   Example:
   ```python
