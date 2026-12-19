@@ -57,7 +57,7 @@ class CANFrame:
 
     @data.setter
     def data(self, data: bytes) -> None:
-        if not data:
+        if data is None:
             self._dlc = 0  # frame payload length in byte (0 .. CAN_MAX_DLEN)
             return
 
