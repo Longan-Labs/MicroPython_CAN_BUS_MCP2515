@@ -427,7 +427,7 @@ class CAN:
 
     def readMessage(self, rxbn: int = None) -> Tuple[int, Any]:
         if rxbn is None:
-            frame = CANFrame(0)
+            frame = CANFrame(0, bytearray(8))
             mv = memoryview(frame.data)
             rc = self.readMessageInto_(frame)
             frame.data = mv[0 : frame.dlc]
@@ -453,10 +453,11 @@ class CAN:
         if ctrl & RXBnCTRL_RTR:
             id_ |= CAN_RTR_FLAG
 
-        frame = CANFrame(id_)
+        frame = CANFrame(id_, bytearray(8))
+        mv = memoryview(frame.data)
 
         self.readRegisters(rxb.DATA, dlc, frame.data)
-        frame.dlc = dlc
+        frame.data = mv[0 : dlc]
 
         return ERROR.ERROR_OK, frame
 
