@@ -167,7 +167,9 @@ class CAN:
 
         return ret
 
-    def readRegisters(self, reg: int, n: int, buf: bytearray = bytearray(CAN_MAX_DLEN)) -> bytearray:
+    def readRegisters(self, reg: int, n: int, buf: bytearray = bytearray(CAN_MAX_DLEN)) -> Tuple[int, bytearray]:
+        if n > len(buf):
+            return ERROR.ERROR_SHORTBUF, buf
         self.SPI.start()
         self.SPI.transfer(INSTRUCTION.INSTRUCTION_READ)
         self.SPI.transfer(reg)
@@ -176,7 +178,7 @@ class CAN:
             buf[i] = self.SPI.transfer(read=True)
         self.SPI.end()
 
-        return buf
+        return ERROR.ERROR_OK, buf
 
     def setRegister(self, reg: int, value: int) -> None:
         self.SPI.start()
@@ -400,7 +402,7 @@ class CAN:
 
         rxb = RXB[rxbn]
 
-        tbufdata = self.readRegisters(rxb.SIDH, 1 + CAN_IDLEN)
+        rc, tbufdata = self.readRegisters(rxb.SIDH, 1 + CAN_IDLEN)
 
         id_ = (tbufdata[MCP_SIDH] << 3) + (tbufdata[MCP_SIDL] >> 5)
 
@@ -420,10 +422,10 @@ class CAN:
 
         frame.can_id = id_
 
-        self.readRegisters(rxb.DATA, dlc, frame.data)
+        rc, frame.data = self.readRegisters(rxb.DATA, dlc, frame.data)
         frame.dlc = dlc
 
-        return ERROR.ERROR_OK
+        return rc
 
     def readMessage(self, rxbn: int = None) -> Tuple[int, Any]:
         if rxbn is None:
@@ -435,7 +437,7 @@ class CAN:
 
         rxb = RXB[rxbn]
 
-        tbufdata = self.readRegisters(rxb.SIDH, 1 + CAN_IDLEN)
+        rc, tbufdata = self.readRegisters(rxb.SIDH, 1 + CAN_IDLEN)
 
         id_ = (tbufdata[MCP_SIDH] << 3) + (tbufdata[MCP_SIDL] >> 5)
 
@@ -456,10 +458,10 @@ class CAN:
         frame = CANFrame(id_, bytearray(8))
         mv = memoryview(frame.data)
 
-        self.readRegisters(rxb.DATA, dlc, frame.data)
+        rc, frame.data = self.readRegisters(rxb.DATA, dlc, frame.data)
         frame.data = mv[0 : dlc]
 
-        return ERROR.ERROR_OK, frame
+        return rc, frame
 
     def readMessageInto_(self, frame: Any) -> int:
         rc = ERROR.ERROR_NOMSG
