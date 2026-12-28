@@ -102,7 +102,7 @@ class CanMsgFlag:
     EFF = CAN_EFF_FLAG
 
 class CanMsg:
-    def __init__(self, can_id = 0, data = None, flags = None):
+    def __init__(self, can_id = 0, data = b'', flags = None):
         if flags:
             self.frame = CANFrame(can_id | flags, data)
         else:
