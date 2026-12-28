@@ -14,6 +14,7 @@ from .internal import CANFrame
 class CanError:
     ERROR_OK = ERROR.ERROR_OK
     ERROR_FAIL = ERROR.ERROR_FAIL
+    ERROR_SHORTBUF = ERROR.ERROR_SHORTBUF
 
     # Decodes contents of various MCP2015 status registers
     # Returns blank-delimited string, one for each keyword-value,

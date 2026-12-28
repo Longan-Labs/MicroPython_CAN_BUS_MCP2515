@@ -167,9 +167,7 @@ class CAN:
 
         return ret
 
-    def readRegisters(self, reg: int, n: int, buf: bytearray = bytearray(CAN_MAX_DLEN)) -> Tuple[int, bytearray]:
-        if n > len(buf):
-            return ERROR.ERROR_SHORTBUF, buf
+    def readRegisters(self, reg: int, n: int, buf: bytearray = bytearray(CAN_MAX_DLEN)) -> bytearray:
         self.SPI.start()
         self.SPI.transfer(INSTRUCTION.INSTRUCTION_READ)
         self.SPI.transfer(reg)
@@ -178,7 +176,7 @@ class CAN:
             buf[i] = self.SPI.transfer(read=True)
         self.SPI.end()
 
-        return ERROR.ERROR_OK, buf
+        return buf
 
     def setRegister(self, reg: int, value: int) -> None:
         self.SPI.start()
@@ -402,7 +400,7 @@ class CAN:
 
         rxb = RXB[rxbn]
 
-        rc, tbufdata = self.readRegisters(rxb.SIDH, 1 + CAN_IDLEN)
+        tbufdata = self.readRegisters(rxb.SIDH, 1 + CAN_IDLEN)
 
         id_ = (tbufdata[MCP_SIDH] << 3) + (tbufdata[MCP_SIDL] >> 5)
 
@@ -415,6 +413,8 @@ class CAN:
         dlc = tbufdata[MCP_DLC] & DLC_MASK
         if dlc > CAN_MAX_DLEN:
             return ERROR.ERROR_FAIL
+        if dlc > len(frame.data):
+            return ERROR.ERROR_SHORTBUF
 
         ctrl = self.readRegister(rxb.CTRL)
         if ctrl & RXBnCTRL_RTR:
@@ -422,10 +422,10 @@ class CAN:
 
         frame.can_id = id_
 
-        rc, frame.data = self.readRegisters(rxb.DATA, dlc, frame.data)
+        self.readRegisters(rxb.DATA, dlc, frame.data)
         frame.dlc = dlc
 
-        return rc
+        return ERROR.ERROR_OK
 
     def readMessage(self, rxbn: int = None) -> Tuple[int, Any]:
         if rxbn is None:
@@ -437,7 +437,7 @@ class CAN:
 
         rxb = RXB[rxbn]
 
-        rc, tbufdata = self.readRegisters(rxb.SIDH, 1 + CAN_IDLEN)
+        tbufdata = self.readRegisters(rxb.SIDH, 1 + CAN_IDLEN)
 
         id_ = (tbufdata[MCP_SIDH] << 3) + (tbufdata[MCP_SIDL] >> 5)
 
@@ -458,10 +458,10 @@ class CAN:
         frame = CANFrame(id_, bytearray(8))
         mv = memoryview(frame.data)
 
-        rc, frame.data = self.readRegisters(rxb.DATA, dlc, frame.data)
+        self.readRegisters(rxb.DATA, dlc, frame.data)
         frame.data = mv[0 : dlc]
 
-        return rc, frame
+        return ERROR.ERROR_OK, frame
 
     def readMessageInto_(self, frame: Any) -> int:
         rc = ERROR.ERROR_NOMSG
@@ -469,11 +469,15 @@ class CAN:
         stat = self.getStatus()
         if stat & STAT.STAT_RX0IF and self.mcp2515_rx_index == 0:
             rc = self.readMessageInto(frame,RXBn.RXB0)
+            if rc == ERROR.ERROR_SHORTBUF:
+                return rc
             if self.getStatus() & STAT.STAT_RX1IF:
                 self.mcp2515_rx_index = 1
             self.modifyRegister(REGISTER.MCP_CANINTF, RXB[RXBn.RXB0].CANINTFRXnIF, 0)
         elif stat & STAT.STAT_RX1IF:
             rc = self.readMessageInto(frame,RXBn.RXB1)
+            if rc == ERROR.ERROR_SHORTBUF:
+                return rc
             self.mcp2515_rx_index = 0
             self.modifyRegister(REGISTER.MCP_CANINTF, RXB[RXBn.RXB1].CANINTFRXnIF, 0)
 
