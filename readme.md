@@ -1,13 +1,16 @@
 # MicroPython CAN Bus Library
 
 MicroPython library for MCP2515, it works for most of the MicroPython boards.
+This version of the library is extended to optimize for speed and to use
+static memory where practical. CAN operations must be deferred out of hard IRQ handlers.
 
 With this library, you can,
 
 - Send a CAN 2.0 frame
-- Receive a CAN 2.0 frame
+- Receive a CAN 2.0 frame (as a new buffer or into a pre-allocated buffer)
 - Get data from OBD-II
 - Configure two acceptance masks and six filters.
+- Decode various error registers into human-readable form.
 
 ## Getting Started
 
@@ -77,3 +80,7 @@ Welcome to report issues to us.
 If you have any other question, please feel free to contact support@longan-labs.cc
 
 
+
+## Regression tests
+
+Run `python -m unittest discover -s tests -v` with CPython from the repository root. These tests use a mocked SPI/register interface and do not replace tests on actual MCP2515 hardware.

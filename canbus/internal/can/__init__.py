@@ -204,6 +204,7 @@ class ERROR:
     ERROR_FAILINIT = 3
     ERROR_FAILTX = 4
     ERROR_NOMSG = 5
+    ERROR_SHORTBUF = 6
 
 
 class MASK:

@@ -7,7 +7,6 @@ import sys
 import time
 import collections
 
-from ..spi import SPI_HOLD_US
 from . import (
     CAN_CFGS,
     CAN_CLKOUT,
@@ -104,11 +103,15 @@ class CAN:
     def __init__(self, SPI: Any) -> None:
         self.SPI = SPI  # type: Any
         self.mcp2515_rx_index = 0
+        self._rx_header = bytearray(1 + CAN_IDLEN)
 
     def reset(self) -> int:
         self.SPI.start()
-        self.SPI.transfer(INSTRUCTION.INSTRUCTION_RESET)
-        self.SPI.end()
+        try:
+            self.SPI.transfer(INSTRUCTION.INSTRUCTION_RESET)
+        finally:
+            self.SPI.end()
+        self.mcp2515_rx_index = 0
 
         time.sleep_ms(10)  # type: ignore
 
@@ -160,61 +163,74 @@ class CAN:
 
     def readRegister(self, reg: int) -> int:
         self.SPI.start()
-        self.SPI.transfer(INSTRUCTION.INSTRUCTION_READ)
-        self.SPI.transfer(reg)
-        ret = self.SPI.transfer(read=True)
-        self.SPI.end()
+        try:
+            self.SPI.transfer(INSTRUCTION.INSTRUCTION_READ)
+            self.SPI.transfer(reg)
+            return self.SPI.transfer(read=True)
+        finally:
+            self.SPI.end()
 
-        return ret
-
-    def readRegisters(self, reg: int, n: int) -> List[int]:
+    def readRegisters(self, reg: int, n: int, buf=None):
+        # Preserve the original independent, exact-length result when no
+        # destination is supplied. The receive path supplies its own buffer.
+        if n < 0:
+            raise ValueError("Negative register count")
+        if buf is None:
+            buf = [0] * n
+        elif n > len(buf):
+            raise ValueError("Register buffer too small")
         self.SPI.start()
-        self.SPI.transfer(INSTRUCTION.INSTRUCTION_READ)
-        self.SPI.transfer(reg)
-        # MCP2515 has auto-increment of address-pointer
-        values = []
-        for i in range(n):
-            values.append(self.SPI.transfer(read=True))
-        self.SPI.end()
-
-        return values
+        try:
+            self.SPI.transfer(INSTRUCTION.INSTRUCTION_READ)
+            self.SPI.transfer(reg)
+            for i in range(n):
+                buf[i] = self.SPI.transfer(read=True)
+        finally:
+            self.SPI.end()
+        return buf
 
     def setRegister(self, reg: int, value: int) -> None:
         self.SPI.start()
-        self.SPI.transfer(INSTRUCTION.INSTRUCTION_WRITE)
-        self.SPI.transfer(reg)
-        self.SPI.transfer(value)
-        self.SPI.end()
+        try:
+            self.SPI.transfer(INSTRUCTION.INSTRUCTION_WRITE)
+            self.SPI.transfer(reg)
+            self.SPI.transfer(value)
+        finally:
+            self.SPI.end()
 
     def setRegisters(self, reg: int, values: bytearray) -> None:
         self.SPI.start()
-        self.SPI.transfer(INSTRUCTION.INSTRUCTION_WRITE)
-        self.SPI.transfer(reg)
-        for v in values:
-            self.SPI.transfer(v)
-        self.SPI.end()
+        try:
+            self.SPI.transfer(INSTRUCTION.INSTRUCTION_WRITE)
+            self.SPI.transfer(reg)
+            for v in values:
+                self.SPI.transfer(v)
+        finally:
+            self.SPI.end()
 
     def modifyRegister(
         self, reg: int, mask: int, data: int, spifastend: bool = False
     ) -> None:
         self.SPI.start()
-        self.SPI.transfer(INSTRUCTION.INSTRUCTION_BITMOD)
-        self.SPI.transfer(reg)
-        self.SPI.transfer(mask)
-        self.SPI.transfer(data)
-        if not spifastend:
+        try:
+            self.SPI.transfer(INSTRUCTION.INSTRUCTION_BITMOD)
+            self.SPI.transfer(reg)
+            self.SPI.transfer(mask)
+            self.SPI.transfer(data)
+        finally:
+            # SPI.end() restores CS and the original hold delay in either case.
             self.SPI.end()
-        else:
-            self.SPI._SPICS.value(1)
-            time.sleep_us(SPI_HOLD_US)  # type: ignore
 
     def getStatus(self) -> int:
         self.SPI.start()
-        self.SPI.transfer(INSTRUCTION.INSTRUCTION_READ_STATUS)
-        i = self.SPI.transfer(read=True)
-        self.SPI.end()
+        try:
+            self.SPI.transfer(INSTRUCTION.INSTRUCTION_READ_STATUS)
+            return self.SPI.transfer(read=True)
+        finally:
+            self.SPI.end()
 
-        return i
+    def getCANStatus(self) -> int:
+        return self.readRegister(REGISTER.MCP_CANSTAT)
 
     def setConfigMode(self) -> int:
         return self.setMode(CANCTRL_REQOP_MODE.CANCTRL_REQOP_CONFIG)
@@ -365,7 +381,7 @@ class CAN:
 
         data.extend(bytearray(1 + frame.dlc))
         data[MCP_DLC] = mcp_dlc
-        data[MCP_DATA : MCP_DATA + frame.dlc] = frame.data
+        data[MCP_DATA : MCP_DATA + frame.dlc] = frame.data[0 : frame.dlc]
 
         self.setRegisters(txbuf.SIDH, data)
 
@@ -392,13 +408,13 @@ class CAN:
 
         return ERROR.ERROR_ALLTXBUSY
 
-    def readMessage(self, rxbn: int = None) -> Tuple[int, Any]:
+    def readMessageInto(self, frame: Any, rxbn: int = None) -> int:
         if rxbn is None:
-            return self.readMessage_()
+            return self.readMessageInto_(frame)
 
         rxb = RXB[rxbn]
 
-        tbufdata = self.readRegisters(rxb.SIDH, 1 + CAN_IDLEN)
+        tbufdata = self.readRegisters(rxb.SIDH, 1 + CAN_IDLEN, self._rx_header)
 
         id_ = (tbufdata[MCP_SIDH] << 3) + (tbufdata[MCP_SIDL] >> 5)
 
@@ -410,32 +426,55 @@ class CAN:
 
         dlc = tbufdata[MCP_DLC] & DLC_MASK
         if dlc > CAN_MAX_DLEN:
-            return ERROR.ERROR_FAIL, None
+            return ERROR.ERROR_FAIL
+        if dlc > len(frame.data):
+            return ERROR.ERROR_SHORTBUF
 
         ctrl = self.readRegister(rxb.CTRL)
         if ctrl & RXBnCTRL_RTR:
             id_ |= CAN_RTR_FLAG
 
-        frame = CANFrame(can_id=id_)
+        # recvinto requires writable storage; a failed transfer must not
+        # update metadata or clear the pending RX flag.
+        self.readRegisters(rxb.DATA, dlc, frame.data)
+        frame.can_id = id_
+        frame.dlc = dlc
 
-        frame.data = bytearray(self.readRegisters(rxb.DATA, dlc))
+        return ERROR.ERROR_OK
 
-        return ERROR.ERROR_OK, frame
+    def readMessage(self, rxbn: int = None) -> Tuple[int, Any]:
+        frame = CANFrame(0, bytearray(CAN_MAX_DLEN))
+        rc = self.readMessageInto(frame, rxbn)
+        if rc != ERROR.ERROR_OK:
+            return rc, None
+        # The allocating recv API historically returned exactly DLC bytes.
+        frame.data = frame.data[:frame.dlc]
+        return rc, frame
 
     def readMessage_(self) -> Tuple[int, Any]:
-        rc = ERROR.ERROR_NOMSG, None
+        return self.readMessage()
 
+    def readMessageInto_(self, frame: Any) -> int:
         stat = self.getStatus()
-        if stat & STAT.STAT_RX0IF and self.mcp2515_rx_index == 0:
-            rc = self.readMessage(RXBn.RXB0)
-            if self.getStatus() & STAT.STAT_RX1IF:
-                self.mcp2515_rx_index = 1
-            self.modifyRegister(REGISTER.MCP_CANINTF, RXB[RXBn.RXB0].CANINTFRXnIF, 0)
-        elif stat & STAT.STAT_RX1IF:
-            rc = self.readMessage(RXBn.RXB1)
-            self.mcp2515_rx_index = 0
-            self.modifyRegister(REGISTER.MCP_CANINTF, RXB[RXBn.RXB1].CANINTFRXnIF, 0)
+        rx0 = stat & STAT.STAT_RX0IF
+        rx1 = stat & STAT.STAT_RX1IF
+        # A pending buffer must always be read, regardless of the saved
+        # index. Use the index only to preserve ordering if both are pending.
+        if rx0 and (not rx1 or self.mcp2515_rx_index == 0):
+            rxbn = RXBn.RXB0
+        elif rx1:
+            rxbn = RXBn.RXB1
+        else:
+            return ERROR.ERROR_NOMSG
 
+        rc = self.readMessageInto(frame, rxbn)
+        if rc == ERROR.ERROR_SHORTBUF:
+            return rc
+        next_index = 0
+        if rxbn == RXBn.RXB0 and self.getStatus() & STAT.STAT_RX1IF:
+            next_index = 1
+        self.modifyRegister(REGISTER.MCP_CANINTF, RXB[rxbn].CANINTFRXnIF, 0)
+        self.mcp2515_rx_index = next_index
         return rc
 
     def checkReceive(self) -> bool:
@@ -462,6 +501,7 @@ class CAN:
 
     def clearInterrupts(self) -> None:
         self.setRegister(REGISTER.MCP_CANINTF, 0)
+        self.mcp2515_rx_index = 0
 
     def getInterruptMask(self) -> int:
         return self.readRegister(REGISTER.MCP_CANINTE)
