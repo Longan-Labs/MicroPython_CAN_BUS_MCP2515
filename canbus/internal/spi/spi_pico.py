@@ -1,4 +1,9 @@
 try:
+    from typing import Any
+except ImportError:
+    pass
+
+try:
     from pyb import Pin, SPI as MICROPYTHON_SPI
 except ImportError:
     from machine import Pin, SPI as MICROPYTHON_SPI

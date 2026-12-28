@@ -67,6 +67,7 @@ class CanError:
           if txctl & 0x02: res += cat('Msg-prio1')
           if txctl & 0x01: res += cat('Msg-prio0')
           res += '}'
+          nxt = ' '
 
        if interrupt is not None:
           res += nxt + '{'

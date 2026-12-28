@@ -3,9 +3,7 @@ try:
 except ImportError:
     pass
 
-import sys
 import time
-import struct
 
 try:
     from pyb import Pin
@@ -17,9 +15,10 @@ from . import SPI_DEFAULT_BAUDRATE, SPI_DUMMY_INT, SPI_TRANSFER_LEN, SPI_HOLD_US
 
 class SPI:
     def __init__(self, cs: int, baudrate: int = SPI_DEFAULT_BAUDRATE) -> None:
-        # Somehow the self.init() call invokes the machine.SPI .init() method?!
         self._SPICS = Pin(cs, Pin.OUT)
         self._SPI = self.init(baudrate=baudrate)  # type: Any
+        self._tx = bytearray(SPI_TRANSFER_LEN)
+        self._rx = bytearray(SPI_TRANSFER_LEN)
         self.end()
 
     def init(self, baudrate: int) -> Any:
@@ -27,30 +26,17 @@ class SPI:
 
     def start(self) -> None:
         self._SPICS.value(0)
-    ### time.sleep_us(SPI_HOLD_US)  # type: ignore # MCP2515 spec = 50 ns not us
+        time.sleep_us(SPI_HOLD_US)  # type: ignore
 
     def end(self) -> None:
         self._SPICS.value(1)
-    ### time.sleep_us(SPI_HOLD_US)  # type: ignore # MCP2515 spec = 50 ns not us
+        time.sleep_us(SPI_HOLD_US)  # type: ignore
 
-    def transfer(self,
-        value: int = SPI_DUMMY_INT,
-        read: bool = False,
-        val: bytes = bytearray(SPI_TRANSFER_LEN),
-        buf: bytes = bytearray(SPI_TRANSFER_LEN)
-    ) -> Optional[int]:
-        """Write int value to SPI and read SPI as int value simultaneously.
-        This method supports transfer single byte only,
-        and the system byte order doesn't matter because of that. The input and
-        output int value are unsigned.
-        val, buf used for static allocation so no changes to heap
-        """
-
+    def transfer(self, value: int = SPI_DUMMY_INT, read: bool = False) -> Optional[int]:
+        """Transfer one byte, with per-instance preallocated SPI buffers."""
+        self._tx[0] = value
         if read:
-        #   self._SPI.write_readinto(val, buf)
-            self._SPI.readinto(buf, SPI_DUMMY_INT)
-            return int(buf[0])
-
-        struct.pack_into('B',val,0,value)  # avoids heap allocation
-        self._SPI.write(val)
+            self._SPI.write_readinto(self._tx, self._rx)
+            return self._rx[0]
+        self._SPI.write(self._tx)
         return None

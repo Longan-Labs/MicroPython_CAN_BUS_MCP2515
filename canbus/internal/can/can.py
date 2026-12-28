@@ -31,15 +31,8 @@ class CANFrame:
         #
         # 32 bit CAN ID + EFF/RTR/ERR flags
         #
-        self._can_id = can_id  # type: int
-        self._arbitration_id = can_id & CAN_EFF_MASK  # type: int
-        if data is not None:
-           if len(data) > CAN_MAX_DLEN:
-              raise Exception("The CAN frame data length exceeds the maximum")
-           self._dlc = len(data)
-        else:
-           self._dlc = 0
-        self._data = data
+        self.can_id = can_id
+        self.data = data
 
     @property
     def can_id(self) -> int:
@@ -57,8 +50,7 @@ class CANFrame:
     @data.setter
     def data(self, data: bytes) -> None:
         if data is None:
-            self._dlc = 0  # frame payload length in byte (0 .. CAN_MAX_DLEN)
-            return
+            data = b""
 
         if len(data) > CAN_MAX_DLEN:
             raise Exception("The CAN frame data length exceeds the maximum")
@@ -76,7 +68,7 @@ class CANFrame:
 
     @dlc.setter
     def dlc(self, val: int) -> None:
-        if val > CAN_MAX_DLEN:
+        if val < 0 or val > CAN_MAX_DLEN or val > len(self._data):
             raise Exception("The CAN frame data length exceeds the maximum")
         self._dlc = val
 

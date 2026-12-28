@@ -48,7 +48,7 @@ from canbus import Can, CanError, CanMsg, CanMsgFlag
 
 - can.recvinto()
 
-  Read a message from the can bus into an existing message buffer and return a CanError value.  Note: `recvinto()` is not supported for hard IRQs.  The interrupt handler should defer calling `recvinto()` until interrupt processing is safe.  The buffer stays preallocated; only its first `msg.dlc` bytes are valid.
+  Read a message from the can bus into an existing message buffer and return a CanError value.  Note: `recvinto()` is not supported for hard IRQs.  The interrupt handler should defer calling `recvinto()` until interrupt processing is safe.  The buffer must be writable (for example, `bytearray(8)`); only its first `msg.dlc` bytes are valid. If it is too short, `CanError.ERROR_SHORTBUF` is returned and the pending frame is retained for a retry.
 
   Example:
   ```python
@@ -96,7 +96,7 @@ from canbus import Can, CanError, CanMsg, CanMsgFlag
 
 - can.clearInterrupts()
 
-  Clear MCP2515 interrupt register.  Clears any pending interrupt flags.
+  Clear MCP2515 interrupt register.  Clears any pending interrupt flags, including unread RX frame flags. Do not call this before reading frames you want to retain.
 
   Example:
   ```python
